@@ -7,9 +7,10 @@ const {
 
 const {
   DISCORD_TOKEN, CLIENT_ID, GUILD_ID, LOG_CHANNEL_ID,
-  WELCOME_CHANNEL_ID, GOODBYE_CHANNEL_ID,
-  CREATE_VOICE_CHANNEL_ID, TEMP_VOICE_CATEGORY_ID
+  WELCOME_CHANNEL_ID, GOODBYE_CHANNEL_ID
 } = process.env;
+const CREATE_VOICE_CHANNEL_ID = process.env.CREATE_VOICE_CHANNEL_ID || "1585282487582593165";
+const TEMP_VOICE_CATEGORY_ID = process.env.TEMP_VOICE_CATEGORY_ID || "1585250605713195141";
 
 if (!DISCORD_TOKEN || !CLIENT_ID) {
   console.error("Faltan DISCORD_TOKEN o CLIENT_ID en las variables de entorno.");
@@ -72,7 +73,7 @@ client.on(Events.InteractionCreate, async interaction => {
           { name: "/ayuda", value: "Muestra esta ayuda." },
           { name: "/configurar-logs", value: "Muestra cómo configurar registros." },
           { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." }
-        ).setFooter({ text: "ELYSTAN • Comunidad" })],
+        ).setFooter({ text: "ELYSIAN • Comunidad" })],
       ephemeral: true
     });
   }
@@ -133,13 +134,13 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const member = newState.member || oldState.member;
   if (!member || member.user.bot) return;
 
-  if (CREATE_VOICE_CHANNEL_ID && newState.channelId === CREATE_VOICE_CHANNEL_ID && oldState.channelId !== newState.channelId) {
+  if (newState.channelId === CREATE_VOICE_CHANNEL_ID && oldState.channelId !== newState.channelId) {
     const guild = newState.guild;
     try {
       const room = await guild.channels.create({
         name: `🔊 ${member.user.username}`,
         type: ChannelType.GuildVoice,
-        parent: TEMP_VOICE_CATEGORY_ID || undefined,
+        parent: TEMP_VOICE_CATEGORY_ID,
         permissionOverwrites: [
           { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect] },
           { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers] },
