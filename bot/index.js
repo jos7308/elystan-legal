@@ -47,6 +47,35 @@ const commands = [
     .addSubcommand(s => s.setName("probar").setDescription("Envía una vista previa."))
     .addSubcommand(s => s.setName("activar").setDescription("Activa las bienvenidas."))
     .addSubcommand(s => s.setName("desactivar").setDescription("Desactiva las bienvenidas.")),
+
+  new SlashCommandBuilder().setName("despedida").setDescription("Configura los mensajes de despedida.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addSubcommand(x => x.setName("canal").setDescription("Elige el canal de despedidas.")
+      .addChannelOption(o => o.setName("canal").setDescription("Canal de texto.").addChannelTypes(ChannelType.GuildText).setRequired(true)))
+    .addSubcommand(x => x.setName("mensaje").setDescription("Personaliza la despedida.")
+      .addStringOption(o => o.setName("texto").setDescription("Variables: {username}, {server}, {membercount}.").setMaxLength(1800).setRequired(true)))
+    .addSubcommand(x => x.setName("activar").setDescription("Activa las despedidas."))
+    .addSubcommand(x => x.setName("desactivar").setDescription("Desactiva las despedidas.")),
+  new SlashCommandBuilder().setName("registros").setDescription("Configura el canal de registros.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addChannelOption(o => o.setName("canal").setDescription("Canal donde se enviarán los registros.").addChannelTypes(ChannelType.GuildText).setRequired(true)),
+  new SlashCommandBuilder().setName("advertir").setDescription("Envía una advertencia a un miembro.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que recibirá la advertencia.").setRequired(true))
+    .addStringOption(o => o.setName("motivo").setDescription("Motivo de la advertencia.").setMaxLength(500)),
+  new SlashCommandBuilder().setName("expulsar").setDescription("Expulsa a un miembro del servidor.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que será expulsado.").setRequired(true))
+    .addStringOption(o => o.setName("motivo").setDescription("Motivo.").setMaxLength(500)),
+  new SlashCommandBuilder().setName("banear").setDescription("Banea a un miembro del servidor.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que será baneado.").setRequired(true))
+    .addStringOption(o => o.setName("motivo").setDescription("Motivo.").setMaxLength(500)),
+  new SlashCommandBuilder().setName("silenciar").setDescription("Aplica un tiempo de espera a un miembro.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que será silenciado temporalmente.").setRequired(true))
+    .addIntegerOption(o => o.setName("minutos").setDescription("Duración entre 1 y 40320 minutos.").setMinValue(1).setMaxValue(40320).setRequired(true))
+    .addStringOption(o => o.setName("motivo").setDescription("Motivo.").setMaxLength(500)),
   new SlashCommandBuilder().setName("configurar-logs").setDescription("Muestra cómo configurar los registros.").setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("limpiar").setDescription("Elimina mensajes recientes de este canal.")
     .addIntegerOption(o => o.setName("cantidad").setDescription("Cantidad de mensajes (1 a 50).").setMinValue(1).setMaxValue(50).setRequired(true))
@@ -167,7 +196,7 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/ayuda", value: "Muestra esta ayuda." },
               { name: "/panel-sala", value: "Abre los controles de tu sala temporal." },
               { name: "/configurar-logs", value: "Muestra cómo configurar registros." },
-              { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." }
+              { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." },\n              { name: "/bienvenida", value: "Personaliza el embed de bienvenida." },\n              { name: "/despedida", value: "Configura los mensajes de salida." },\n              { name: "/registros", value: "Selecciona el canal de registros." },\n              { name: "/advertir, /expulsar, /banear, /silenciar", value: "Herramientas de moderación." }
             ).setFooter({ text: "ELYSIAN • Comunidad" })],
           ephemeral: true
         });
