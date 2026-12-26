@@ -66,8 +66,7 @@ function panelPayload(channelId) {
   );
   return {
     content: "💚 **Panel de control de tu sala**\nSolo la persona que tiene la corona puede usar estos controles.",
-    components: [row1, row2],
-    ephemeral: true
+    components: [row1, row2]
   };
 }
 async function getOwnedRoom(interaction, channelId) {
@@ -139,7 +138,7 @@ client.on(Events.InteractionCreate, async interaction => {
         if (!isRoomOwner(interaction.member, voiceChannel.id)) {
           return interaction.reply({ content: "👑 Solo quien tiene la corona puede abrir el panel de esta sala.", ephemeral: true });
         }
-        return interaction.reply(panelPayload(voiceChannel.id));
+        return interaction.reply({ ...panelPayload(voiceChannel.id), ephemeral: true });
       }
       if (interaction.commandName === "configurar-logs") {
         return interaction.reply({ content: "Configura LOG_CHANNEL_ID en las variables del alojamiento para activar los registros.", ephemeral: true });
@@ -317,6 +316,14 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
       });
       temporaryRooms.add(room.id);
       roomOwners.set(room.id, member.id);
+      // Publica el panel en el chat integrado del propio canal de voz.
+      if (typeof room.send === "function") {
+        await room.send(panelPayload(room.id)).catch(error => {
+          console.error("No se pudo publicar el panel en el chat de voz:", error.message);
+        });
+      } else {
+        console.error("Este canal de voz no admite enviar mensajes desde esta versión de discord.js.");
+      }
       await member.voice.setChannel(room).catch(async () => {
         await room.delete("No se pudo mover al usuario a su sala temporal").catch(() => {});
         temporaryRooms.delete(room.id);
