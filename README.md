@@ -52,7 +52,7 @@ Los comandos se registran automáticamente al iniciar cuando `GUILD_ID` está co
 - `/tickets`, `/autorol`, `/anti-raid`, `/filtro-invites`, `/configuracion`
 - `/sugerencias-config`, `/sugerir`, `/reportes-config`, `/reportar`
 - `/encuesta`, `/evento-anuncio`, `/roles-panel`
-- `/nivel`, `/top`
+- `/nivel`, `/top`, `/respaldo`
 
 ## Persistencia
 La configuración y los datos se guardan en archivos JSON dentro de `bot`: `welcome-settings.json`, `admin-settings.json`, `extra-settings.json`, `levels.json` y `community-settings.json`.
