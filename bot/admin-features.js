@@ -45,7 +45,8 @@ const commands = [
     .addStringOption(o => o.setName("usuario-id").setDescription("ID de Discord del usuario baneado.").setRequired(true)),
   new SlashCommandBuilder().setName("historial").setDescription("Consulta las sanciones registradas de un miembro.")
     .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar.").setRequired(true)),
-  new SlashCommandBuilder().setName("stats").setDescription("Muestra las estadísticas actuales del servidor.")
+  new SlashCommandBuilder().setName("stats").setDescription("Muestra las estadísticas actuales del servidor."),
+  new SlashCommandBuilder().setName("panel-founder").setDescription("Muestra las herramientas administrativas de Founder.")
 ];
 
 async function handleInteraction(i) {
@@ -81,11 +82,23 @@ async function handleInteraction(i) {
   }
   if (i.commandName === "unban") {
     const id = i.options.getString("usuario-id", true).trim();
-    if (!/^\\d{17,20}$/.test(id)) return i.reply({ content: "Ese ID de Discord no parece válido.", ephemeral: true }).then(() => true);
+    if (!/^\d{17,20}$/.test(id)) return i.reply({ content: "Ese ID de Discord no parece válido.", ephemeral: true }).then(() => true);
     await i.guild.members.unban(id, "Baneo retirado por " + i.user.tag);
     return i.reply({ content: "🔓 Se retiró el baneo de <@" + id + ">.", ephemeral: true }).then(() => true);
   }
   const name = i.commandName;
+
+  if (name === "panel-founder") {
+    if (!founderOnly(i)) return i.reply({ content: "👑 Este panel está reservado al rol Founder.", ephemeral: true }).then(() => true);
+    const embed = new EmbedBuilder().setColor(0xB9E8D2).setTitle("👑 Panel Founder • ELYSIAN")
+      .setDescription("Herramientas disponibles para administrar el servidor.")
+      .addFields(
+        { name: "Canales", value: "/cerrarcanal · /abrircanal · /permitirrol · /quitarrol" },
+        { name: "Moderación", value: "/historial · /stats · /unban" },
+        { name: "Configuración", value: "/founder-rol" }
+      ).setFooter({ text: "ELYSIAN • Acceso Founder" });
+    return i.reply({ embeds: [embed], ephemeral: true }).then(() => true);
+  }
 
   if (name === "founder-rol") {
     c.founderRoleId = i.options.getRole("rol", true).id;
@@ -148,6 +161,9 @@ async function handleInteraction(i) {
   if (name === "stats") {
     const g = i.guild;
     const channels = await g.channels.fetch();
+    const members = await g.members.fetch().catch(() => g.members.cache);
+    const humans = members.filter(m => !m.user.bot).size;
+    const bots = members.filter(m => m.user.bot).size;
     const textCount = channels.filter(x => x?.type === ChannelType.GuildText).size;
     const voiceCount = channels.filter(x => x?.type === ChannelType.GuildVoice).size;
     const categoryCount = channels.filter(x => x?.type === ChannelType.GuildCategory).size;
@@ -155,6 +171,9 @@ async function handleInteraction(i) {
     const embed = new EmbedBuilder().setColor(0xB9E8D2).setTitle("📊 Estadísticas de ELYSIAN")
       .addFields(
         { name: "Miembros", value: String(g.memberCount), inline: true },
+        { name: "Personas", value: String(humans), inline: true },
+        { name: "Bots", value: String(bots), inline: true },
+        { name: "En voz", value: String(g.voiceStates.cache.size), inline: true },
         { name: "Roles", value: String(g.roles.cache.size), inline: true },
         { name: "Canales de texto", value: String(textCount), inline: true },
         { name: "Canales de voz", value: String(voiceCount), inline: true },
