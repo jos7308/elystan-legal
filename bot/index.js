@@ -2,7 +2,9 @@ require("dotenv").config();
 const {
   Client, GatewayIntentBits, Partials, Events,
   SlashCommandBuilder, REST, Routes, PermissionFlagsBits,
-  ChannelType, EmbedBuilder
+  ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder,
+  ButtonStyle, StringSelectMenuBuilder, ModalBuilder,
+  TextInputBuilder, TextInputStyle
 } = require("discord.js");
 
 const {
@@ -19,12 +21,9 @@ if (!DISCORD_TOKEN || !CLIENT_ID) {
 
 const client = new Client({
   intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildModeration,
-    GatewayIntentBits.GuildVoiceStates
+    GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildVoiceStates
   ],
   partials: [Partials.Message, Partials.Channel, Partials.GuildMember]
 });
@@ -32,6 +31,7 @@ const client = new Client({
 const commands = [
   new SlashCommandBuilder().setName("ping").setDescription("Comprueba si ELYSTAN está funcionando."),
   new SlashCommandBuilder().setName("ayuda").setDescription("Muestra los comandos disponibles."),
+  new SlashCommandBuilder().setName("panel-sala").setDescription("Abre los controles de tu sala temporal."),
   new SlashCommandBuilder().setName("configurar-logs").setDescription("Muestra cómo configurar los registros.").setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("limpiar").setDescription("Elimina mensajes recientes de este canal.")
     .addIntegerOption(o => o.setName("cantidad").setDescription("Cantidad de mensajes (1 a 50).").setMinValue(1).setMaxValue(50).setRequired(true))
@@ -43,14 +43,66 @@ async function sendToChannel(guild, channelId, payload) {
   const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (channel && channel.isTextBased()) await channel.send(payload).catch(() => {});
 }
-
 async function sendLog(guild, embed) {
   await sendToChannel(guild, LOG_CHANNEL_ID, { embeds: [embed] });
+}
+
+const temporaryRooms = new Set();
+const roomOwners = new Map();
+
+function isRoomOwner(member, channelId) {
+  return roomOwners.get(channelId) === member.id;
+}
+function panelPayload(channelId) {
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`room:lock:${channelId}`).setLabel("Cerrar / abrir").setEmoji("🔒").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`room:transfer:${channelId}`).setLabel("Pasar corona").setEmoji("👑").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`room:kick:${channelId}`).setLabel("Expulsar").setEmoji("🚪").setStyle(ButtonStyle.Danger)
+  );
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`room:rename:${channelId}`).setLabel("Cambiar nombre").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`room:limit:${channelId}`).setLabel("Límite").setEmoji("👥").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`room:delete:${channelId}`).setLabel("Eliminar sala").setEmoji("🗑️").setStyle(ButtonStyle.Danger)
+  );
+  return {
+    content: "💚 **Panel de control de tu sala**\nSolo la persona que tiene la corona puede usar estos controles.",
+    components: [row1, row2],
+    ephemeral: true
+  };
+}
+async function getOwnedRoom(interaction, channelId) {
+  const room = await interaction.guild.channels.fetch(channelId).catch(() => null);
+  if (!room || room.type !== ChannelType.GuildVoice || !temporaryRooms.has(channelId)) {
+    await interaction.reply({ content: "Esta sala ya no existe o no es una sala temporal.", ephemeral: true });
+    return null;
+  }
+  if (!isRoomOwner(interaction.member, channelId)) {
+    await interaction.reply({ content: "👑 Solo quien tiene la corona de esta sala puede usar el panel.", ephemeral: true });
+    return null;
+  }
+  return room;
 }
 
 client.once(Events.ClientReady, async c => {
   console.log(`ELYSTAN conectado como ${c.user.tag}`);
   if (GUILD_ID) {
+    const guild = await c.guilds.fetch(GUILD_ID).catch(() => null);
+    if (guild) {
+      const category = await guild.channels.fetch(TEMP_VOICE_CATEGORY_ID).catch(() => null);
+      if (category) {
+        const channels = await guild.channels.fetch();
+        for (const channel of channels.values()) {
+          if (channel.parentId === TEMP_VOICE_CATEGORY_ID && channel.type === ChannelType.GuildVoice && channel.name.startsWith("🔊")) {
+            temporaryRooms.add(channel.id);
+            const ownerOverwrite = channel.permissionOverwrites.cache.find(o =>
+              o.id !== guild.roles.everyone.id && o.id !== c.user.id &&
+              o.allow.has(PermissionFlagsBits.ManageChannels)
+            );
+            if (ownerOverwrite) roomOwners.set(channel.id, ownerOverwrite.id);
+          }
+        }
+      }
+    }
     const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
     await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands });
     console.log("Comandos registrados en el servidor indicado.");
@@ -60,38 +112,156 @@ client.once(Events.ClientReady, async c => {
 });
 
 client.on(Events.InteractionCreate, async interaction => {
-  if (!interaction.isChatInputCommand()) return;
-  if (interaction.commandName === "ping") {
-    return interaction.reply({ content: "💚 ¡ELYSTAN está activo!", ephemeral: true });
-  }
-  if (interaction.commandName === "ayuda") {
-    return interaction.reply({
-      embeds: [new EmbedBuilder().setColor(0xB9E8D2).setTitle("💚 ELYSTAN BOT")
-        .setDescription("Comandos disponibles")
-        .addFields(
-          { name: "/ping", value: "Comprueba si el bot está activo." },
-          { name: "/ayuda", value: "Muestra esta ayuda." },
-          { name: "/configurar-logs", value: "Muestra cómo configurar registros." },
-          { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." }
-        ).setFooter({ text: "ELYSIAN • Comunidad" })],
-      ephemeral: true
-    });
-  }
-  if (interaction.commandName === "configurar-logs") {
-    return interaction.reply({
-      content: "Configura LOG_CHANNEL_ID en las variables del alojamiento para activar los registros.",
-      ephemeral: true
-    });
-  }
-  if (interaction.commandName === "limpiar") {
-    const amount = interaction.options.getInteger("cantidad", true);
-    if (!interaction.channel || !interaction.channel.isTextBased() || !interaction.channel.bulkDelete) {
-      return interaction.reply({ content: "Este comando solo funciona en canales de texto compatibles.", ephemeral: true });
+  try {
+    if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === "ping") {
+        return interaction.reply({ content: "💚 ¡ELYSTAN está activo!", ephemeral: true });
+      }
+      if (interaction.commandName === "ayuda") {
+        return interaction.reply({
+          embeds: [new EmbedBuilder().setColor(0xB9E8D2).setTitle("💚 ELYSTAN BOT")
+            .setDescription("Comandos disponibles")
+            .addFields(
+              { name: "/ping", value: "Comprueba si el bot está activo." },
+              { name: "/ayuda", value: "Muestra esta ayuda." },
+              { name: "/panel-sala", value: "Abre los controles de tu sala temporal." },
+              { name: "/configurar-logs", value: "Muestra cómo configurar registros." },
+              { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." }
+            ).setFooter({ text: "ELYSIAN • Comunidad" })],
+          ephemeral: true
+        });
+      }
+      if (interaction.commandName === "panel-sala") {
+        const voiceChannel = interaction.member.voice?.channel;
+        if (!voiceChannel || !temporaryRooms.has(voiceChannel.id)) {
+          return interaction.reply({ content: "Primero entra a tu sala temporal para abrir su panel.", ephemeral: true });
+        }
+        if (!isRoomOwner(interaction.member, voiceChannel.id)) {
+          return interaction.reply({ content: "👑 Solo quien tiene la corona puede abrir el panel de esta sala.", ephemeral: true });
+        }
+        return interaction.reply(panelPayload(voiceChannel.id));
+      }
+      if (interaction.commandName === "configurar-logs") {
+        return interaction.reply({ content: "Configura LOG_CHANNEL_ID en las variables del alojamiento para activar los registros.", ephemeral: true });
+      }
+      if (interaction.commandName === "limpiar") {
+        const amount = interaction.options.getInteger("cantidad", true);
+        if (!interaction.channel || !interaction.channel.isTextBased() || !interaction.channel.bulkDelete) {
+          return interaction.reply({ content: "Este comando solo funciona en canales de texto compatibles.", ephemeral: true });
+        }
+        await interaction.deferReply({ ephemeral: true });
+        const deleted = await interaction.channel.bulkDelete(amount, true).catch(() => null);
+        if (!deleted) return interaction.editReply("No pude borrar los mensajes. Comprueba mis permisos y que los mensajes tengan menos de 14 días.");
+        return interaction.editReply(`Eliminé ${deleted.size} mensajes.`);
+      }
     }
-    await interaction.deferReply({ ephemeral: true });
-    const deleted = await interaction.channel.bulkDelete(amount, true).catch(() => null);
-    if (!deleted) return interaction.editReply("No pude borrar los mensajes. Comprueba mis permisos y que los mensajes tengan menos de 14 días.");
-    return interaction.editReply(`Eliminé ${deleted.size} mensajes.`);
+
+    if (interaction.isButton() && interaction.customId.startsWith("room:")) {
+      const [, action, channelId] = interaction.customId.split(":");
+      const room = await getOwnedRoom(interaction, channelId);
+      if (!room) return;
+
+      if (action === "lock") {
+        const everyone = interaction.guild.roles.everyone;
+        const overwrite = room.permissionOverwrites.cache.get(everyone.id);
+        const currentlyLocked = overwrite?.deny.has(PermissionFlagsBits.Connect) || false;
+        await room.permissionOverwrites.edit(everyone.id, {
+          ViewChannel: true,
+          Connect: currentlyLocked ? true : false
+        });
+        return interaction.reply({ content: currentlyLocked ? "🔓 Tu sala está abierta: pueden entrar." : "🔒 Tu sala está cerrada: no pueden entrar más personas.", ephemeral: true });
+      }
+
+      if (action === "transfer" || action === "kick") {
+        const candidates = [...room.members.values()].filter(m =>
+          m.id !== interaction.user.id && !m.user.bot
+        );
+        if (!candidates.length) {
+          return interaction.reply({ content: action === "transfer" ? "No hay otra persona en la sala para recibir la corona." : "No hay otras personas en tu sala para expulsar.", ephemeral: true });
+        }
+        const menu = new StringSelectMenuBuilder()
+          .setCustomId(`roomselect:${action}:${channelId}`)
+          .setPlaceholder(action === "transfer" ? "Elige quién recibirá la corona" : "Elige a quién expulsar")
+          .addOptions(candidates.slice(0, 25).map(m => ({ label: m.user.username.slice(0, 100), value: m.id })));
+        return interaction.reply({ content: action === "transfer" ? "👑 Selecciona a la nueva persona propietaria:" : "Selecciona a la persona que quieres sacar:", components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true });
+      }
+
+      if (action === "rename" || action === "limit") {
+        const modal = new ModalBuilder()
+          .setCustomId(`roommodal:${action}:${channelId}`)
+          .setTitle(action === "rename" ? "Cambiar nombre de la sala" : "Límite de usuarios");
+        const input = new TextInputBuilder()
+          .setCustomId("value")
+          .setLabel(action === "rename" ? "Nuevo nombre" : "Número de personas (0 = sin límite)")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true)
+          .setMaxLength(action === "rename" ? 90 : 2)
+          .setPlaceholder(action === "rename" ? "Mi sala" : "5");
+        modal.addComponents(new ActionRowBuilder().addComponents(input));
+        return interaction.showModal(modal);
+      }
+
+      if (action === "delete") {
+        await interaction.reply({ content: "🗑️ Eliminando tu sala temporal…", ephemeral: true });
+        temporaryRooms.delete(channelId);
+        roomOwners.delete(channelId);
+        await room.delete("Sala temporal eliminada por su propietario").catch(() => {});
+        return;
+      }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("roomselect:")) {
+      const [, action, channelId] = interaction.customId.split(":");
+      const room = await getOwnedRoom(interaction, channelId);
+      if (!room) return;
+      const targetId = interaction.values[0];
+      const target = await interaction.guild.members.fetch(targetId).catch(() => null);
+      if (!target || target.voice.channelId !== channelId) {
+        return interaction.reply({ content: "Esa persona ya no está en la sala.", ephemeral: true });
+      }
+      if (action === "transfer") {
+        await room.permissionOverwrites.edit(interaction.user.id, {
+          ViewChannel: true, Connect: true, ManageChannels: false, MoveMembers: false
+        });
+        await room.permissionOverwrites.edit(target.id, {
+          ViewChannel: true, Connect: true, ManageChannels: true, MoveMembers: true
+        });
+        roomOwners.set(channelId, target.id);
+        return interaction.update({ content: `👑 ¡La corona ahora pertenece a <@${target.id}>!`, components: [] });
+      }
+      if (action === "kick") {
+        await target.voice.setChannel(null, "Expulsado de una sala temporal por su propietario");
+        return interaction.update({ content: `🚪 <@${target.id}> salió de tu sala.`, components: [] });
+      }
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("roommodal:")) {
+      const [, action, channelId] = interaction.customId.split(":");
+      const room = await getOwnedRoom(interaction, channelId);
+      if (!room) return;
+      const value = interaction.fields.getTextInputValue("value").trim();
+      if (action === "rename") {
+        if (!value) return interaction.reply({ content: "Escribe un nombre válido.", ephemeral: true });
+        await room.setName(`🔊 ${value}`);
+        return interaction.reply({ content: "✏️ Nombre de la sala actualizado.", ephemeral: true });
+      }
+      if (action === "limit") {
+        const limit = Number(value);
+        if (!Number.isInteger(limit) || limit < 0 || limit > 99) {
+          return interaction.reply({ content: "Escribe un número entre 0 y 99. Usa 0 para quitar el límite.", ephemeral: true });
+        }
+        await room.setUserLimit(limit);
+        return interaction.reply({ content: limit === 0 ? "👥 Se quitó el límite de usuarios." : `👥 Límite establecido en ${limit} personas.`, ephemeral: true });
+      }
+    }
+  } catch (error) {
+    console.error("Error en interacción:", error);
+    const message = "No pude completar esa acción. Revisa los permisos del bot e inténtalo de nuevo.";
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp({ content: message, ephemeral: true }).catch(() => {});
+    } else {
+      await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+    }
   }
 });
 
@@ -127,9 +297,6 @@ client.on(Events.MessageDelete, message => {
     .setDescription(`Canal: <#${message.channelId}>\\nAutor: ${message.author?.tag || "No disponible"}`).setTimestamp());
 });
 
-// Salas temporales: al entrar al canal disparador, crea una sala privada y mueve a la persona.
-// La sala se elimina automáticamente cuando se queda vacía.
-const temporaryRooms = new Set();
 client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const member = newState.member || oldState.member;
   if (!member || member.user.bot) return;
@@ -142,16 +309,18 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
         type: ChannelType.GuildVoice,
         parent: TEMP_VOICE_CATEGORY_ID,
         permissionOverwrites: [
-          { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect] },
+          { id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect] },
           { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers] },
           { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers] }
         ],
         reason: `Sala temporal creada para ${member.user.tag}`
       });
       temporaryRooms.add(room.id);
+      roomOwners.set(room.id, member.id);
       await member.voice.setChannel(room).catch(async () => {
         await room.delete("No se pudo mover al usuario a su sala temporal").catch(() => {});
         temporaryRooms.delete(room.id);
+        roomOwners.delete(room.id);
       });
     } catch (error) {
       console.error("No se pudo crear la sala temporal:", error.message);
@@ -163,6 +332,16 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
     if (oldChannel && oldChannel.members.size === 0) {
       await oldChannel.delete("La sala temporal quedó vacía").catch(() => {});
       temporaryRooms.delete(oldState.channelId);
+      roomOwners.delete(oldState.channelId);
+    } else if (oldChannel && roomOwners.get(oldState.channelId) === member.id && oldChannel.members.size > 0) {
+      const nextOwner = oldChannel.members.first();
+      if (nextOwner) {
+        roomOwners.set(oldState.channelId, nextOwner.id);
+        await oldChannel.permissionOverwrites.edit(nextOwner.id, {
+          ViewChannel: true, Connect: true, ManageChannels: true, MoveMembers: true
+        }).catch(() => {});
+        await oldChannel.send?.("👑 La corona pasó automáticamente a la siguiente persona de la sala.").catch(() => {});
+      }
     }
   }
 
