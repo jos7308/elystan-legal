@@ -15,6 +15,16 @@ const isFounder = i => {
   return !!roleId && i.member?.roles?.cache?.has(roleId);
 };
 const founderOnly = i => cfg(i.guildId).founderRoleId ? isFounder(i) : !!i.memberPermissions?.has(PermissionFlagsBits.Administrator);
+function recordSanction(c, record) {
+  c.sanctions ||= [];
+  const stamp = new Date(record.at || Date.now()).getTime();
+  const duplicate = c.sanctions.some(x => x.userId === record.userId && x.type === record.type &&
+    Math.abs(new Date(x.at).getTime() - stamp) < 15000);
+  if (duplicate) return;
+  c.sanctions.push({ ...record, at: new Date(stamp).toISOString() });
+  c.sanctions = c.sanctions.slice(-1000);
+  save();
+}
 
 const commands = [
   new SlashCommandBuilder().setName("founder-rol").setDescription("Configura el rol exclusivo de Founder.")
@@ -50,21 +60,22 @@ async function handleInteraction(i) {
     const moderator = await i.guild.members.fetch(i.user.id).catch(() => null);
     if (!moderator) return i.reply({ content: "No pude verificar tus permisos de moderación.", ephemeral: true }).then(() => true);\n    if (member.roles.highest.position >= moderator.roles.highest.position && i.guild.ownerId !== i.user.id) return i.reply({ content: "No puedes moderar a alguien con un rol igual o superior al tuyo.", ephemeral: true }).then(() => true);
     if (i.commandName === "advertir") {
-      c.sanctions ||= [];
-      c.sanctions.push({ userId: user.id, moderatorId: i.user.id, type: "Advertencia", reason, at: new Date().toISOString() });
-      c.sanctions = c.sanctions.slice(-1000); save();
+      recordSanction(c, { userId: user.id, moderatorId: i.user.id, type: "Advertencia", reason, at: new Date().toISOString() });
       return i.reply({ content: "⚠️ Advertencia registrada para " + user + ". Motivo: " + reason, ephemeral: true }).then(() => true);
     }
     if (i.commandName === "expulsar") {
       await member.kick(reason);
+      recordSanction(c, { userId: user.id, moderatorId: i.user.id, type: "Expulsión", reason, at: new Date().toISOString() });
       return i.reply({ content: "👢 " + user.tag + " fue expulsado. Motivo: " + reason, ephemeral: true }).then(() => true);
     }
     if (i.commandName === "banear") {
       await i.guild.members.ban(user.id, { reason });
+      recordSanction(c, { userId: user.id, moderatorId: i.user.id, type: "Baneo", reason, at: new Date().toISOString() });
       return i.reply({ content: "🔨 " + user.tag + " fue baneado. Motivo: " + reason, ephemeral: true }).then(() => true);
     }
     const minutes = i.options.getInteger("minutos", true);
     await member.timeout(minutes * 60 * 1000, reason);
+    recordSanction(c, { userId: user.id, moderatorId: i.user.id, type: "Tiempo de espera", reason, at: new Date().toISOString() });
     return i.reply({ content: "🔇 " + user.tag + " recibió un tiempo de espera de " + minutes + " minutos. Motivo: " + reason, ephemeral: true }).then(() => true);
   }
   if (i.commandName === "unban") {
@@ -162,16 +173,13 @@ function attach(client) {
     if (entry.action === AuditLogEvent.MemberBanAdd) type = "Baneo";
     if (entry.action === AuditLogEvent.MemberUpdate && entry.changes?.some(x => x.key === "communication_disabled_until")) type = "Tiempo de espera";
     if (!type || !entry.targetId) return;
-    c.sanctions ||= [];
-    c.sanctions.push({
+    recordSanction(c, {
       userId: entry.targetId,
       moderatorId: entry.executorId || "desconocido",
       type,
       reason: entry.reason || "Sin motivo indicado",
       at: entry.createdAt?.toISOString?.() || new Date().toISOString()
     });
-    c.sanctions = c.sanctions.slice(-1000);
-    save();
   });
 }
 
