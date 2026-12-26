@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {
-  SlashCommandBuilder, PermissionFlagsBits, ChannelType, EmbedBuilder,
+  SlashCommandBuilder, PermissionFlagsBits, ChannelType, EmbedBuilder, AttachmentBuilder,
   ActionRowBuilder, ButtonBuilder, ButtonStyle
 } = require("discord.js");
 
@@ -41,17 +41,34 @@ const commands = [
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("nivel").setDescription("Consulta tu nivel y experiencia.")
     .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar.")),
-  new SlashCommandBuilder().setName("top").setDescription("Muestra el ranking de experiencia del servidor.")
+  new SlashCommandBuilder().setName("top").setDescription("Muestra el ranking de experiencia del servidor."),
+  new SlashCommandBuilder().setName("respaldo").setDescription("Descarga una copia de seguridad de la configuración y los niveles.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 ].map(c => c.toJSON()).concat(adminFeatures.commands, communityFeatures.commands);
 
 const recentJoins = new Map();
 const xpCooldown = new Map();
+const mentionAlerts = new Map();
 
 async function handleInteraction(i) {
   if (await adminFeatures.handleInteraction(i)) return true;
   if (await communityFeatures.handleInteraction(i)) return true;
   if (i.isChatInputCommand()) {
     const c = cfg(i.guildId);
+    if (i.commandName === "respaldo") {
+      const names = ["welcome-settings.json", "admin-settings.json", "extra-settings.json", "levels.json", "community-settings.json"];
+      const files = {};
+      for (const name of names) {
+        const filePath = path.join(__dirname, name);
+        if (!fs.existsSync(filePath)) continue;
+        try { files[name] = JSON.parse(fs.readFileSync(filePath, "utf8")); }
+        catch { files[name] = { error: "No se pudo leer este archivo." }; }
+      }
+      const payload = Buffer.from(JSON.stringify({ createdAt: new Date().toISOString(), guildId: i.guildId, files }, null, 2));
+      if (payload.length > 8 * 1024 * 1024) return i.reply({ content: "La copia supera el límite de tamaño para enviarla aquí. Usa almacenamiento persistente en el alojamiento.", ephemeral: true }).then(() => true);
+      const attachment = new AttachmentBuilder(payload, { name: "elysian-backup-" + Date.now() + ".json" });
+      return i.reply({ content: "🗂️ Copia de seguridad de configuración, sanciones y niveles. Guárdala en un lugar privado.", files: [attachment], ephemeral: true }).then(() => true);
+    }
     if (i.commandName === "autorol") {
       const role = i.options.getRole("rol", true);
       c.autoRoleId = role.id; saveSettings();
@@ -170,6 +187,9 @@ function attach(client) {
   adminFeatures.attach(client);
   client.on("guildMemberAdd", async member => {
     const c = cfg(member.guild.id);
+    if (member.user.bot && member.guild.systemChannel?.isTextBased()) {
+      await member.guild.systemChannel.send("🤖 Se añadió un bot: " + member.user.tag + ". Revisa que sea una integración autorizada.").catch(() => {});
+    }
     if (c.autoRoleId) {
       const role = await member.guild.roles.fetch(c.autoRoleId).catch(() => null);
       if (role && role.editable) await member.roles.add(role, "Rol automático de bienvenida").catch(() => {});
@@ -187,6 +207,16 @@ function attach(client) {
   client.on("messageCreate", async message => {
     if (!message.guild || message.author.bot) return;
     const c = cfg(message.guild.id);
+    if (message.mentions.users.size >= 5 || message.mentions.roles.size >= 3) {
+      const key = message.guild.id + ":" + message.author.id;
+      const lastAlert = mentionAlerts.get(key) || 0;
+      if (Date.now() - lastAlert > 30000) {
+        mentionAlerts.set(key, Date.now());
+        if (message.guild.systemChannel?.isTextBased()) {
+          await message.guild.systemChannel.send("⚠️ Posible mención masiva detectada de " + message.author.tag + ". Revisa el mensaje y la actividad; no se aplicó ninguna sanción automática.").catch(() => {});
+        }
+      }
+    }
     const invite = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/i.test(message.content);
     if (c.inviteFilter && invite && !message.member.permissions.has(PermissionFlagsBits.ManageMessages) && !message.channel.name.toLowerCase().includes("spam")) {
       await message.delete().catch(() => {});
