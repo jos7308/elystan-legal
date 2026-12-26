@@ -121,7 +121,7 @@ async function handleInteraction(i) {
   if (i.isButton() && i.customId === "elysian:ticket-open") {
     const c = cfg(i.guildId);
     if (!c.ticketCategoryId) return i.reply({ content: "El sistema de tickets todavía no está configurado.", ephemeral: true });
-    const existing = i.guild.channels.cache.find(ch => ch.parentId === c.ticketCategoryId && ch.topic === "ticket-owner:" + i.user.id);
+    const existing = i.guild.channels.cache.find(ch => ch.parentId === c.ticketCategoryId && ch.topic?.startsWith("ticket-owner:" + i.user.id) && !ch.topic.includes("ticket-closed:true"));
     if (existing) return i.reply({ content: "Ya tienes un ticket abierto: " + existing + ".", ephemeral: true });
     const overwrites = [
       { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -131,18 +131,37 @@ async function handleInteraction(i) {
     if (c.ticketSupportRoleId) overwrites.push({ id: c.ticketSupportRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
     const safeName = "ticket-" + i.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 15);
     const channel = await i.guild.channels.create({ name: safeName, type: ChannelType.GuildText, parent: c.ticketCategoryId, topic: "ticket-owner:" + i.user.id, permissionOverwrites: overwrites, reason: "Ticket abierto por " + i.user.tag });
-    const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("elysian:ticket-close").setLabel("Cerrar ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger));
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("elysian:ticket-claim").setLabel("Reclamar ticket").setEmoji("🙋").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId("elysian:ticket-close").setLabel("Cerrar ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger)
+    );
     await channel.send({ content: i.user + (c.ticketSupportRoleId ? " <@&" + c.ticketSupportRoleId + ">" : "") + " Gracias por contactar al equipo. Describe aquí cómo podemos ayudarte.", components: [row] });
     return i.reply({ content: "🎫 Tu ticket está listo: " + channel + ".", ephemeral: true });
   }
-  if (i.isButton() && i.customId === "elysian:ticket-close") {
-    const ownerId = (i.channel.topic || "").replace("ticket-owner:", "");
+  if (i.isButton() && i.customId === "elysian:ticket-claim") {
     const c = cfg(i.guildId);
+    const topic = i.channel.topic || "";
+    const ownerId = topic.split(";")[0].replace("ticket-owner:", "");
+    const isSupport = c.ticketSupportRoleId && i.member.roles.cache.has(c.ticketSupportRoleId);
+    if (!isSupport && !admin(i)) return i.reply({ content: "Solo el equipo de soporte puede reclamar tickets.", ephemeral: true });
+    if (topic.includes(";ticket-closed:true")) return i.reply({ content: "Este ticket ya está cerrado.", ephemeral: true });
+    const claimed = topic.match(/;ticket-claimed:(\d+)/)?.[1];
+    if (claimed && claimed !== i.user.id) return i.reply({ content: "Este ticket ya fue reclamado por otra persona.", ephemeral: true });
+    await i.channel.setTopic("ticket-owner:" + ownerId + ";ticket-claimed:" + i.user.id);
+    return i.reply({ content: "🙋 " + i.user + " ahora está a cargo de este ticket." }).then(() => true);
+  }
+  if (i.isButton() && i.customId === "elysian:ticket-close") {
+    const c = cfg(i.guildId);
+    const topic = i.channel.topic || "";
+    const ownerId = topic.split(";")[0].replace("ticket-owner:", "");
     const isSupport = c.ticketSupportRoleId && i.member.roles.cache.has(c.ticketSupportRoleId);
     if (i.user.id !== ownerId && !isSupport && !admin(i)) return i.reply({ content: "Solo quien abrió el ticket o el equipo de soporte puede cerrarlo.", ephemeral: true });
-    await i.reply({ content: "🔒 Este ticket se cerrará en unos segundos." });
-    setTimeout(() => i.channel.delete("Ticket cerrado").catch(() => {}), 5000);
-    return true;
+    await i.deferReply({ ephemeral: true });
+    await i.channel.setTopic(topic + ";ticket-closed:true");
+    await i.channel.setName(("cerrado-" + i.channel.name).slice(0, 100)).catch(() => {});
+    await i.channel.permissionOverwrites.edit(ownerId, { SendMessages: false }).catch(() => {});
+    await i.message.edit({ components: [] }).catch(() => {});
+    return i.editReply("🔒 Ticket archivado. El historial permanece disponible para el equipo.");
   }
   return false;
 }
