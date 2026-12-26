@@ -435,7 +435,6 @@ client.on(Events.GuildMemberAdd, async member => {
   const config = getWelcomeConfig(member.guild.id);
   if (config.enabled && config.channelId) {
     await sendToChannel(member.guild, config.channelId, {
-      content: "¡Démosle la bienvenida a " + member + "!",
       embeds: [welcomeEmbed(member)]
     });
   }
