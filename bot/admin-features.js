@@ -58,7 +58,8 @@ async function handleInteraction(i) {
     if (!member) return i.reply({ content: "No pude encontrar a ese miembro en el servidor.", ephemeral: true }).then(() => true);
     if (user.id === i.user.id || user.id === i.client.user.id) return i.reply({ content: "No puedes aplicar esa acción a ti ni al bot.", ephemeral: true }).then(() => true);
     const moderator = await i.guild.members.fetch(i.user.id).catch(() => null);
-    if (!moderator) return i.reply({ content: "No pude verificar tus permisos de moderación.", ephemeral: true }).then(() => true);\n    if (member.roles.highest.position >= moderator.roles.highest.position && i.guild.ownerId !== i.user.id) return i.reply({ content: "No puedes moderar a alguien con un rol igual o superior al tuyo.", ephemeral: true }).then(() => true);
+    if (!moderator) return i.reply({ content: "No pude verificar tus permisos de moderación.", ephemeral: true }).then(() => true);
+    if (member.roles.highest.position >= moderator.roles.highest.position && i.guild.ownerId !== i.user.id) return i.reply({ content: "No puedes moderar a alguien con un rol igual o superior al tuyo.", ephemeral: true }).then(() => true);
     if (i.commandName === "advertir") {
       recordSanction(c, { userId: user.id, moderatorId: i.user.id, type: "Advertencia", reason, at: new Date().toISOString() });
       return i.reply({ content: "⚠️ Advertencia registrada para " + user + ". Motivo: " + reason, ephemeral: true }).then(() => true);
