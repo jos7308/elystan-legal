@@ -1,0 +1,8 @@
+node_modules/
+.env
+bot/.env
+bot/welcome-settings.json
+bot/admin-settings.json
+bot/extra-settings.json
+bot/levels.json
+bot/community-settings.json
