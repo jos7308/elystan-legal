@@ -51,7 +51,7 @@ Los comandos se registran automáticamente al iniciar cuando `GUILD_ID` está co
 - `/founder-rol`, `/panel-founder`, `/cerrarcanal`, `/abrircanal`, `/permitirrol`, `/quitarrol`, `/stats`
 - `/tickets`, `/autorol`, `/anti-raid`, `/filtro-invites`, `/configuracion`
 - `/sugerencias-config`, `/sugerir`, `/reportes-config`, `/reportar`
-- `/encuesta`, `/evento-anuncio`, `/roles-panel`
+- `/encuesta`, `/evento-anuncio`, `/roles-panel`, `/rol-temporal`
 - `/nivel`, `/top`, `/respaldo`
 
 ## Persistencia
