@@ -30,6 +30,9 @@ const commands = [
   new SlashCommandBuilder().setName("quitarrol").setDescription("Quita la excepción de escritura de un rol.")
     .addRoleOption(o => o.setName("rol").setDescription("Rol al que se quitará el permiso.").setRequired(true))
     .addChannelOption(o => o.setName("canal").setDescription("Canal cerrado; por defecto este canal.").addChannelTypes(ChannelType.GuildText)),
+  new SlashCommandBuilder().setName("unban").setDescription("Retira el baneo de un usuario usando su ID de Discord.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+    .addStringOption(o => o.setName("usuario-id").setDescription("ID de Discord del usuario baneado.").setRequired(true)),
   new SlashCommandBuilder().setName("historial").setDescription("Consulta las sanciones registradas de un miembro.")
     .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar.").setRequired(true)),
   new SlashCommandBuilder().setName("stats").setDescription("Muestra las estadísticas actuales del servidor.")
@@ -38,6 +41,37 @@ const commands = [
 async function handleInteraction(i) {
   if (!i.isChatInputCommand()) return false;
   const c = cfg(i.guildId);
+  if (["advertir", "expulsar", "banear", "silenciar"].includes(i.commandName)) {
+    const user = i.options.getUser("miembro", true);
+    const reason = i.options.getString("motivo") || "Sin motivo indicado";
+    const member = await i.guild.members.fetch(user.id).catch(() => null);
+    if (!member) return i.reply({ content: "No pude encontrar a ese miembro en el servidor.", ephemeral: true }).then(() => true);
+    if (user.id === i.user.id || user.id === i.client.user.id) return i.reply({ content: "No puedes aplicar esa acción a ti ni al bot.", ephemeral: true }).then(() => true);
+    if (member.roles.highest.position >= i.member.roles.highest.position && i.guild.ownerId !== i.user.id) return i.reply({ content: "No puedes moderar a alguien con un rol igual o superior al tuyo.", ephemeral: true }).then(() => true);
+    if (i.commandName === "advertir") {
+      c.sanctions ||= [];
+      c.sanctions.push({ userId: user.id, moderatorId: i.user.id, type: "Advertencia", reason, at: new Date().toISOString() });
+      c.sanctions = c.sanctions.slice(-1000); save();
+      return i.reply({ content: "⚠️ Advertencia registrada para " + user + ". Motivo: " + reason, ephemeral: true }).then(() => true);
+    }
+    if (i.commandName === "expulsar") {
+      await member.kick(reason);
+      return i.reply({ content: "👢 " + user.tag + " fue expulsado. Motivo: " + reason, ephemeral: true }).then(() => true);
+    }
+    if (i.commandName === "banear") {
+      await i.guild.members.ban(user.id, { reason });
+      return i.reply({ content: "🔨 " + user.tag + " fue baneado. Motivo: " + reason, ephemeral: true }).then(() => true);
+    }
+    const minutes = i.options.getInteger("minutos", true);
+    await member.timeout(minutes * 60 * 1000, reason);
+    return i.reply({ content: "🔇 " + user.tag + " recibió un tiempo de espera de " + minutes + " minutos. Motivo: " + reason, ephemeral: true }).then(() => true);
+  }
+  if (i.commandName === "unban") {
+    const id = i.options.getString("usuario-id", true).trim();
+    if (!/^\\d{17,20}$/.test(id)) return i.reply({ content: "Ese ID de Discord no parece válido.", ephemeral: true }).then(() => true);
+    await i.guild.members.unban(id, "Baneo retirado por " + i.user.tag);
+    return i.reply({ content: "🔓 Se retiró el baneo de <@" + id + ">.", ephemeral: true }).then(() => true);
+  }
   const name = i.commandName;
 
   if (name === "founder-rol") {
