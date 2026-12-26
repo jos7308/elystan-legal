@@ -84,6 +84,7 @@ async function handleInteraction(i) {
     const id = i.options.getString("usuario-id", true).trim();
     if (!/^\d{17,20}$/.test(id)) return i.reply({ content: "Ese ID de Discord no parece válido.", ephemeral: true }).then(() => true);
     await i.guild.members.unban(id, "Baneo retirado por " + i.user.tag);
+    recordSanction(c, { userId: id, moderatorId: i.user.id, type: "Desbaneo", reason: "Baneo retirado por " + i.user.tag, at: new Date().toISOString() });
     return i.reply({ content: "🔓 Se retiró el baneo de <@" + id + ">.", ephemeral: true }).then(() => true);
   }
   const name = i.commandName;
@@ -166,6 +167,7 @@ async function handleInteraction(i) {
     const bots = members.filter(m => m.user.bot).size;
     const textCount = channels.filter(x => x?.type === ChannelType.GuildText).size;
     const voiceCount = channels.filter(x => x?.type === ChannelType.GuildVoice).size;
+    const tempRoomCount = channels.filter(x => x?.type === ChannelType.GuildVoice && x.name.startsWith("🔊")).size;
     const categoryCount = channels.filter(x => x?.type === ChannelType.GuildCategory).size;
     const openTickets = channels.filter(x => x?.topic?.startsWith("ticket-owner:")).size;
     const embed = new EmbedBuilder().setColor(0xB9E8D2).setTitle("📊 Estadísticas de ELYSIAN")
@@ -177,6 +179,7 @@ async function handleInteraction(i) {
         { name: "Roles", value: String(g.roles.cache.size), inline: true },
         { name: "Canales de texto", value: String(textCount), inline: true },
         { name: "Canales de voz", value: String(voiceCount), inline: true },
+        { name: "Salas temporales", value: String(tempRoomCount), inline: true },
         { name: "Categorías", value: String(categoryCount), inline: true },
         { name: "Tickets abiertos", value: String(openTickets), inline: true }
       ).setTimestamp();
