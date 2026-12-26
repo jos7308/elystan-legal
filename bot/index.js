@@ -456,6 +456,30 @@ client.on(Events.GuildMemberRemove, async member => {
     .setDescription(`${member.user?.tag || member.id} salió del servidor.`).setTimestamp());
 });
 
+client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
+  if (!newMessage.guild || newMessage.author?.bot) return;
+  if (oldMessage.partial) await oldMessage.fetch().catch(() => null);
+  if (oldMessage.content === newMessage.content) return;
+  const before = (oldMessage.content || "Contenido no disponible").slice(0, 900);
+  const after = (newMessage.content || "Contenido no disponible").slice(0, 900);
+  await sendLog(newMessage.guild, new EmbedBuilder().setColor(0xE8C58D).setTitle("Mensaje editado")
+    .setDescription("Canal: <#" + newMessage.channelId + ">\\nAutor: " + (newMessage.author?.tag || "No disponible"))
+    .addFields({ name: "Antes", value: before }, { name: "Después", value: after }).setTimestamp());
+});
+
+client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
+  const before = new Set(oldMember.roles.cache.keys());
+  const after = new Set(newMember.roles.cache.keys());
+  const added = [...after].filter(id => !before.has(id) && id !== newMember.guild.id);
+  const removed = [...before].filter(id => !after.has(id) && id !== newMember.guild.id);
+  if (!added.length && !removed.length) return;
+  const fields = [];
+  if (added.length) fields.push({ name: "Roles añadidos", value: added.map(id => "<@&" + id + ">").join(", ").slice(0, 1000) });
+  if (removed.length) fields.push({ name: "Roles retirados", value: removed.map(id => "<@&" + id + ">").join(", ").slice(0, 1000) });
+  await sendLog(newMember.guild, new EmbedBuilder().setColor(0xB9D9E8).setTitle("Roles actualizados")
+    .setDescription(newMember.user.tag).addFields(fields).setTimestamp());
+});
+
 client.on(Events.GuildBanAdd, ban => {
   sendLog(ban.guild, new EmbedBuilder().setColor(0xE89AAB).setTitle("Miembro baneado")
     .setDescription(`${ban.user.tag} fue baneado.`).setTimestamp());
