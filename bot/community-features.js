@@ -122,6 +122,23 @@ async function handleInteraction(i) {
       await i.channel.send({ embeds: [embed] });
       return i.reply({ content: "📅 Anuncio del evento publicado. Este comando anuncia el evento, no crea un evento programado de Discord.", ephemeral: true }).then(() => true);
     }
+    if (i.commandName === "rol-temporal") {
+      const target = i.options.getMember("miembro", true);
+      const role = i.options.getRole("rol", true);
+      const minutes = i.options.getInteger("minutos", true);
+      if (!role.editable || role.managed || role.id === guild.roles.everyone.id) {
+        return i.reply({ content: "El bot no puede administrar ese rol. Revisa la jerarquía de roles.", ephemeral: true }).then(() => true);
+      }
+      if (target.id === i.client.user.id) return i.reply({ content: "No puedes asignar roles temporales al propio bot.", ephemeral: true }).then(() => true);
+      await target.roles.add(role, "Rol temporal asignado por " + i.user.tag);
+      const entry = { userId: target.id, roleId: role.id, expiresAt: Date.now() + minutes * 60000 };
+      c.temporaryRoles ||= [];
+      c.temporaryRoles = c.temporaryRoles.filter(x => !(x.userId === target.id && x.roleId === role.id));
+      c.temporaryRoles.push(entry);
+      save();
+      scheduleTemporaryRole(i.client, guild.id, entry);
+      return i.reply({ content: "⏳ Se asignó " + role + " a " + target + " durante " + minutes + " minutos.", ephemeral: true }).then(() => true);
+    }
     if (i.commandName === "roles-panel") {
       const channel = i.options.getChannel("canal", true);
       const roles = [1, 2, 3, 4, 5].map(n => i.options.getRole("rol" + n)).filter(Boolean);
@@ -180,4 +197,26 @@ async function handleInteraction(i) {
   return false;
 }
 
-module.exports = { commands, handleInteraction };
+function scheduleTemporaryRole(client, guildId, entry) {
+  const delay = Math.max(0, entry.expiresAt - Date.now());
+  setTimeout(async () => {
+    const guild = await client.guilds.fetch(guildId).catch(() => null);
+    const member = guild ? await guild.members.fetch(entry.userId).catch(() => null) : null;
+    if (member?.roles.cache.has(entry.roleId)) await member.roles.remove(entry.roleId, "Rol temporal expirado").catch(() => {});
+    const current = cfg(guildId);
+    current.temporaryRoles = (current.temporaryRoles || []).filter(x =>
+      !(x.userId === entry.userId && x.roleId === entry.roleId && x.expiresAt === entry.expiresAt)
+    );
+    save();
+  }, delay);
+}
+
+function attach(client) {
+  client.once("ready", () => {
+    for (const [guildId, settings] of Object.entries(data)) {
+      for (const entry of settings.temporaryRoles || []) scheduleTemporaryRole(client, guildId, entry);
+    }
+  });
+}
+
+module.exports = { commands, handleInteraction, attach };
