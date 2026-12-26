@@ -9,7 +9,12 @@ const FILE = path.join(__dirname, "community-settings.json");
 let data = {};
 try { if (fs.existsSync(FILE)) data = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch {}
 const save = () => fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
-const cfg = id => data[id] ||= { suggestionChannelId: null, reportChannelId: null, rolePanels: {} };
+const cfg = id => {
+  const current = data[id] ||= { suggestionChannelId: null, reportChannelId: null };
+  current.rolePanels ||= {};
+  current.temporaryRoles ||= [];
+  return current;
+};
 const isAdmin = i => i.memberPermissions?.has(PermissionFlagsBits.Administrator);
 const commands = [
   new SlashCommandBuilder().setName("sugerencias-config").setDescription("Configura el canal donde se publican las sugerencias.")
