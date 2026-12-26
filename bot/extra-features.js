@@ -129,7 +129,7 @@ async function handleInteraction(i) {
         return "**" + (index + 1) + ".** " + (member ? member.user.username : "<@" + userId + ">") +
           " — Nivel **" + (value.level || 0) + "** · " + (value.xp || 0) + " XP";
       }));
-      return i.reply({ embeds: [new EmbedBuilder().setColor(0xB9E8D2).setTitle("🏆 Ranking de ELYSIAN").setDescription(lines.join("\\n")).setFooter({ text: "Top 10 • ELYSIAN" })], ephemeral: true }).then(() => true);
+      return i.reply({ embeds: [new EmbedBuilder().setColor(0xB9E8D2).setTitle("🏆 Ranking de ELYSIAN").setDescription(lines.join("\n")).setFooter({ text: "Top 10 • ELYSIAN" })], ephemeral: true }).then(() => true);
     }
     if (i.commandName === "nivel") {
       const user = i.options.getUser("miembro") || i.user;
