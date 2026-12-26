@@ -6,6 +6,7 @@ const {
 } = require("discord.js");
 
 const adminFeatures = require("./admin-features");
+const communityFeatures = require("./community-features");
 
 const SETTINGS_PATH = path.join(__dirname, "extra-settings.json");
 const LEVELS_PATH = path.join(__dirname, "levels.json");
@@ -40,13 +41,14 @@ const commands = [
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("nivel").setDescription("Consulta tu nivel y experiencia.")
     .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar."))
-].map(c => c.toJSON()).concat(adminFeatures.commands);
+].map(c => c.toJSON()).concat(adminFeatures.commands, communityFeatures.commands);
 
 const recentJoins = new Map();
 const xpCooldown = new Map();
 
 async function handleInteraction(i) {
   if (await adminFeatures.handleInteraction(i)) return true;
+  if (await communityFeatures.handleInteraction(i)) return true;
   if (i.isChatInputCommand()) {
     const c = cfg(i.guildId);
     if (i.commandName === "autorol") {
