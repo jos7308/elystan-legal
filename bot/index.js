@@ -202,7 +202,11 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/ayuda", value: "Muestra esta ayuda." },
               { name: "/panel-sala", value: "Abre los controles de tu sala temporal." },
               { name: "/configurar-logs", value: "Muestra cómo configurar registros." },
-              { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." },\n              { name: "/bienvenida", value: "Personaliza el embed de bienvenida." },\n              { name: "/despedida", value: "Configura los mensajes de salida." },\n              { name: "/registros", value: "Selecciona el canal de registros." },\n              { name: "/advertir, /expulsar, /banear, /silenciar", value: "Herramientas de moderación." }
+              { name: "/limpiar cantidad", value: "Elimina entre 1 y 50 mensajes." },
+              { name: "/bienvenida", value: "Personaliza el embed de bienvenida." },
+              { name: "/despedida", value: "Configura los mensajes de salida." },
+              { name: "/registros", value: "Selecciona el canal de registros." },
+              { name: "/advertir, /expulsar, /banear, /silenciar", value: "Herramientas de moderación." }
             ).setFooter({ text: "ELYSIAN • Comunidad" })],
           ephemeral: true
         });
