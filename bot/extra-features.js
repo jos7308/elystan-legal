@@ -189,6 +189,7 @@ async function handleInteraction(i) {
 
 function attach(client) {
   adminFeatures.attach(client);
+  communityFeatures.attach(client);
   client.on("guildMemberAdd", async member => {
     const c = cfg(member.guild.id);
     if (member.user.bot && member.guild.systemChannel?.isTextBased()) {
