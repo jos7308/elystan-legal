@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {
   SlashCommandBuilder, PermissionFlagsBits, ChannelType, EmbedBuilder,
-  ActionRowBuilder, StringSelectMenuBuilder
+  ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle
 } = require("discord.js");
 
 const FILE = path.join(__dirname, "community-settings.json");
@@ -62,7 +62,12 @@ async function handleInteraction(i) {
       const idea = i.options.getString("idea", true);
       const embed = new EmbedBuilder().setColor(0xB9E8D2).setTitle("💡 Nueva sugerencia")
         .setDescription(idea).addFields({ name: "Enviada por", value: i.user.tag }).setFooter({ text: "ELYSIAN • Sugerencias" }).setTimestamp();
-      await channel.send({ embeds: [embed] });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("elysian:suggestion:accept").setLabel("Aceptar").setEmoji("🩵").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("elysian:suggestion:consider").setLabel("En consideración").setEmoji("💭").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId("elysian:suggestion:reject").setLabel("Rechazar").setEmoji("✖️").setStyle(ButtonStyle.Danger)
+      );
+      await channel.send({ embeds: [embed], components: [row] });
       return i.reply({ content: "🩵 Tu sugerencia fue enviada al equipo.", ephemeral: true }).then(() => true);
     }
     if (i.commandName === "reportes-config") {
@@ -135,6 +140,24 @@ async function handleInteraction(i) {
       });
       return i.reply({ content: "🩵 Panel de roles publicado en " + channel + ".", ephemeral: true }).then(() => true);
     }
+  }
+  if (i.isButton() && i.customId.startsWith("elysian:suggestion:")) {
+    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+      return i.reply({ content: "Solo el equipo autorizado puede revisar sugerencias.", ephemeral: true });
+    }
+    const action = i.customId.split(":")[2];
+    const states = {
+      accept: { title: "🩵 Sugerencia aceptada", color: 0x75C9A5 },
+      consider: { title: "💭 Sugerencia en consideración", color: 0xB9E8D2 },
+      reject: { title: "✖️ Sugerencia rechazada", color: 0xE89AAB }
+    };
+    const state = states[action];
+    if (!state) return i.reply({ content: "Estado de sugerencia no válido.", ephemeral: true });
+    const original = i.message.embeds[0];
+    if (!original) return i.reply({ content: "No encontré la sugerencia original.", ephemeral: true });
+    const updated = EmbedBuilder.from(original).setTitle(state.title).setColor(state.color)
+      .addFields({ name: "Revisada por", value: i.user.tag });
+    return i.update({ embeds: [updated], components: [] });
   }
   if (i.isStringSelectMenu() && i.customId.startsWith("elysian:role-menu:")) {
     const panelId = i.customId.split(":")[2];
