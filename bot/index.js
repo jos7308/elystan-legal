@@ -214,6 +214,7 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/permitirrol, /quitarrol", value: "Administra qué roles pueden escribir en un canal cerrado." },
               { name: "/stats", value: "Muestra las estadísticas del servidor." },
               { name: "/panel-founder", value: "Abre el panel administrativo exclusivo de Founder." },
+              { name: "/top", value: "Muestra el ranking de experiencia del servidor." },
               { name: "/sugerir", value: "Envía una idea para la comunidad." },
               { name: "/sugerencias-config", value: "Configura el canal de sugerencias." },
               { name: "/reportar", value: "Envía un reporte privado al equipo." },
@@ -463,7 +464,7 @@ client.on(Events.GuildBanAdd, ban => {
 client.on(Events.MessageDelete, message => {
   if (!message.guild || message.author?.bot) return;
   sendLog(message.guild, new EmbedBuilder().setColor(0xE8C58D).setTitle("Mensaje eliminado")
-    .setDescription(`Canal: <#${message.channelId}>\\nAutor: ${message.author?.tag || "No disponible"}`).setTimestamp());
+    .setDescription(`Canal: <#${message.channelId}>\nAutor: ${message.author?.tag || "No disponible"}`).setTimestamp());
 });
 
 client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
