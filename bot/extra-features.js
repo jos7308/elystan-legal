@@ -61,8 +61,12 @@ async function handleInteraction(i) {
       for (const name of names) {
         const filePath = path.join(__dirname, name);
         if (!fs.existsSync(filePath)) continue;
-        try { files[name] = JSON.parse(fs.readFileSync(filePath, "utf8")); }
-        catch { files[name] = { error: "No se pudo leer este archivo." }; }
+        try {
+          const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+          files[name] = name === "levels.json"
+            ? Object.fromEntries(Object.entries(parsed).filter(([key]) => key.startsWith(i.guildId + ":")))
+            : (parsed[i.guildId] || {});
+        } catch { files[name] = { error: "No se pudo leer este archivo." }; }
       }
       const payload = Buffer.from(JSON.stringify({ createdAt: new Date().toISOString(), guildId: i.guildId, files }, null, 2));
       if (payload.length > 8 * 1024 * 1024) return i.reply({ content: "La copia supera el límite de tamaño para enviarla aquí. Usa almacenamiento persistente en el alojamiento.", ephemeral: true }).then(() => true);
