@@ -205,10 +205,14 @@ async function handleInteraction(i) {
 function scheduleTemporaryRole(client, guildId, entry) {
   const delay = Math.max(0, entry.expiresAt - Date.now());
   setTimeout(async () => {
+    const current = cfg(guildId);
+    const stillActive = (current.temporaryRoles || []).some(x =>
+      x.userId === entry.userId && x.roleId === entry.roleId && x.expiresAt === entry.expiresAt
+    );
+    if (!stillActive) return;
     const guild = await client.guilds.fetch(guildId).catch(() => null);
     const member = guild ? await guild.members.fetch(entry.userId).catch(() => null) : null;
     if (member?.roles.cache.has(entry.roleId)) await member.roles.remove(entry.roleId, "Rol temporal expirado").catch(() => {});
-    const current = cfg(guildId);
     current.temporaryRoles = (current.temporaryRoles || []).filter(x =>
       !(x.userId === entry.userId && x.roleId === entry.roleId && x.expiresAt === entry.expiresAt)
     );
