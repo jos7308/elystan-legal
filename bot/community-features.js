@@ -80,7 +80,7 @@ async function handleInteraction(i) {
       c.reportChannelId = channel.id;
       c.reportRoleId = role.id;
       save();
-      return i.reply({ content: "🔒 Canal privado configurado. Solo el rol " + role + ", administradores y el bot podrán ver los reportes.", ephemeral: true }).then(() => true);
+      return i.reply({ content: "🔒 Canal configurado: @everyone no puede verlo y se dio acceso al rol " + role + " y al bot. Revisa que no existan otros permisos explícitos de acceso.", ephemeral: true }).then(() => true);
     }
     if (i.commandName === "reportar") {
       if (!c.reportChannelId) return i.reply({ content: "El equipo todavía no configuró el canal de reportes.", ephemeral: true }).then(() => true);
