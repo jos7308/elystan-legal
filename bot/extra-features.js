@@ -138,8 +138,7 @@ function attach(client) {
       const entries = (recentJoins.get(member.guild.id) || []).filter(t => now - t < 10000);
       entries.push(now); recentJoins.set(member.guild.id, entries);
       if (entries.length === c.raidThreshold) {
-        const logId = c.logChannelId;
-        const target = logId ? await member.guild.channels.fetch(logId).catch(() => null) : null;
+        const target = member.guild.systemChannel;
         if (target?.isTextBased()) await target.send("🛡️ **Alerta anti-raid:** entraron " + entries.length + " miembros en 10 segundos. Revisa la actividad del servidor. No se aplicaron sanciones automáticas.");
       }
     }
