@@ -9,6 +9,7 @@ const {
   TextInputBuilder, TextInputStyle
 } = require("discord.js");
 
+const extra = require("./extra-features");
 const {
   DISCORD_TOKEN, CLIENT_ID, GUILD_ID, LOG_CHANNEL_ID,
   WELCOME_CHANNEL_ID, GOODBYE_CHANNEL_ID
@@ -29,6 +30,7 @@ const client = new Client({
   ],
   partials: [Partials.Message, Partials.Channel, Partials.GuildMember]
 });
+extra.attach(client);
 
 const commands = [
   new SlashCommandBuilder().setName("ping").setDescription("Comprueba si ELYSTAN está funcionando."),
@@ -80,7 +82,7 @@ const commands = [
   new SlashCommandBuilder().setName("limpiar").setDescription("Elimina mensajes recientes de este canal.")
     .addIntegerOption(o => o.setName("cantidad").setDescription("Cantidad de mensajes (1 a 50).").setMinValue(1).setMaxValue(50).setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-].map(c => c.toJSON());
+].map(c => c.toJSON()).concat(extra.commands);
 
 async function sendToChannel(guild, channelId, payload) {
   if (!channelId) return;
@@ -183,6 +185,7 @@ client.once(Events.ClientReady, async c => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (await extra.handleInteraction(interaction)) return;
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "ping") {
         return interaction.reply({ content: "💚 ¡ELYSTAN está activo!", ephemeral: true });
