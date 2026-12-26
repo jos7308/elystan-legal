@@ -103,6 +103,9 @@ function saveWelcomeSettings() {
 function getWelcomeConfig(guildId) {
   return welcomeSettings[guildId] || {
     channelId: WELCOME_CHANNEL_ID || null,
+    goodbyeChannelId: GOODBYE_CHANNEL_ID || null,
+    goodbyeMessage: "¡Hasta pronto, {username}! Esperamos verte de nuevo en {server}.",
+    goodbyeEnabled: true,
     message: "¡Hola {user}! 💚 Bienvenido/a a {server}. Ya somos {membercount} miembros. ¡Disfruta la comunidad!",
     color: "#B9E8D2", image: "", enabled: true
   };
@@ -394,11 +397,16 @@ client.on(Events.GuildMemberAdd, async member => {
 });
 
 client.on(Events.GuildMemberRemove, async member => {
-  const goodbye = new EmbedBuilder().setColor(0x8DB8E8)
-    .setTitle("Hasta pronto 💙")
-    .setDescription(`**${member.user?.tag || "Un miembro"}** salió de ELYSIAN. ¡Esperamos volver a verte!`)
-    .setTimestamp();
-  await sendToChannel(member.guild, GOODBYE_CHANNEL_ID, { embeds: [goodbye] });
+  const config = getWelcomeConfig(member.guild.id);
+  if (config.goodbyeEnabled !== false && (config.goodbyeChannelId || GOODBYE_CHANNEL_ID)) {
+    const goodbyeText = (config.goodbyeMessage || "¡Hasta pronto, {username}! Esperamos verte de nuevo en {server}.")
+      .replaceAll("{username}", member.user?.username || "Un miembro")
+      .replaceAll("{server}", member.guild.name)
+      .replaceAll("{membercount}", String(member.guild.memberCount));
+    const goodbye = new EmbedBuilder().setColor(0x8DB8E8).setTitle("Hasta pronto 💙")
+      .setDescription(goodbyeText).setFooter({ text: "ELYSIAN • Comunidad" }).setTimestamp();
+    await sendToChannel(member.guild, config.goodbyeChannelId || GOODBYE_CHANNEL_ID, { embeds: [goodbye] });
+  }
   await sendLog(member.guild, new EmbedBuilder().setColor(0x8DB8E8).setTitle("Miembro salió")
     .setDescription(`${member.user?.tag || member.id} salió del servidor.`).setTimestamp());
 });
