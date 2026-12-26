@@ -40,7 +40,8 @@ const commands = [
   new SlashCommandBuilder().setName("configuracion").setDescription("Muestra el estado de configuración de ELYSTAN.")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("nivel").setDescription("Consulta tu nivel y experiencia.")
-    .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar."))
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que quieres consultar.")),
+  new SlashCommandBuilder().setName("top").setDescription("Muestra el ranking de experiencia del servidor.")
 ].map(c => c.toJSON()).concat(adminFeatures.commands, communityFeatures.commands);
 
 const recentJoins = new Map();
@@ -93,6 +94,21 @@ async function handleInteraction(i) {
           { name: "Tickets", value: cat, inline: true },
           { name: "Canal de tickets", value: c.ticketPanelChannelId ? "<#" + c.ticketPanelChannelId + ">" : "Sin configurar", inline: true }
         )], ephemeral: true }).then(() => true);
+    }
+    if (i.commandName === "top") {
+      const prefix = i.guildId + ":";
+      const ranking = Object.entries(levels)
+        .filter(([key]) => key.startsWith(prefix))
+        .sort((a, b) => (b[1].xp || 0) - (a[1].xp || 0))
+        .slice(0, 10);
+      if (!ranking.length) return i.reply({ content: "Todavía no hay experiencia registrada. ¡Participa en la comunidad para comenzar!", ephemeral: true }).then(() => true);
+      const lines = await Promise.all(ranking.map(async ([key, value], index) => {
+        const userId = key.slice(prefix.length);
+        const member = await i.guild.members.fetch(userId).catch(() => null);
+        return "**" + (index + 1) + ".** " + (member ? member.user.username : "<@" + userId + ">") +
+          " — Nivel **" + (value.level || 0) + "** · " + (value.xp || 0) + " XP";
+      }));
+      return i.reply({ embeds: [new EmbedBuilder().setColor(0xB9E8D2).setTitle("🏆 Ranking de ELYSIAN").setDescription(lines.join("\\n")).setFooter({ text: "Top 10 • ELYSIAN" })], ephemeral: true }).then(() => true);
     }
     if (i.commandName === "nivel") {
       const user = i.options.getUser("miembro") || i.user;
