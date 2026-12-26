@@ -19,7 +19,8 @@ const commands = [
     .addStringOption(o => o.setName("idea").setDescription("Describe tu sugerencia.").setMinLength(5).setMaxLength(1500).setRequired(true)),
   new SlashCommandBuilder().setName("reportes-config").setDescription("Configura el canal privado de reportes.")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addChannelOption(o => o.setName("canal").setDescription("Canal visible solo al equipo autorizado.").addChannelTypes(ChannelType.GuildText).setRequired(true)),
+    .addChannelOption(o => o.setName("canal").setDescription("Canal donde llegarán los reportes.").addChannelTypes(ChannelType.GuildText).setRequired(true))
+    .addRoleOption(o => o.setName("rol").setDescription("Rol del equipo que podrá ver los reportes.").setRequired(true)),
   new SlashCommandBuilder().setName("reportar").setDescription("Envía un reporte privado al equipo.")
     .addUserOption(o => o.setName("miembro").setDescription("Persona relacionada con el reporte.").setRequired(true))
     .addStringOption(o => o.setName("motivo").setDescription("Explica lo ocurrido.").setMinLength(10).setMaxLength(1500).setRequired(true)),
@@ -65,9 +66,16 @@ async function handleInteraction(i) {
       return i.reply({ content: "🩵 Tu sugerencia fue enviada al equipo.", ephemeral: true }).then(() => true);
     }
     if (i.commandName === "reportes-config") {
-      c.reportChannelId = i.options.getChannel("canal", true).id;
+      const channel = i.options.getChannel("canal", true);
+      const role = i.options.getRole("rol", true);
+      if (!role.editable || role.managed) return i.reply({ content: "El bot no puede administrar ese rol. Sube su rol por encima del rol del equipo e inténtalo otra vez.", ephemeral: true }).then(() => true);
+      await channel.permissionOverwrites.edit(guild.roles.everyone.id, { ViewChannel: false });
+      await channel.permissionOverwrites.edit(role.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+      await channel.permissionOverwrites.edit(i.client.user.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+      c.reportChannelId = channel.id;
+      c.reportRoleId = role.id;
       save();
-      return i.reply({ content: "🔒 Canal de reportes configurado. Comprueba que solo el equipo autorizado pueda verlo.", ephemeral: true }).then(() => true);
+      return i.reply({ content: "🔒 Canal privado configurado. Solo el rol " + role + ", administradores y el bot podrán ver los reportes.", ephemeral: true }).then(() => true);
     }
     if (i.commandName === "reportar") {
       if (!c.reportChannelId) return i.reply({ content: "El equipo todavía no configuró el canal de reportes.", ephemeral: true }).then(() => true);
