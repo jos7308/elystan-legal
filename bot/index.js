@@ -90,7 +90,8 @@ async function sendToChannel(guild, channelId, payload) {
   if (channel && channel.isTextBased()) await channel.send(payload).catch(() => {});
 }
 async function sendLog(guild, embed) {
-  await sendToChannel(guild, LOG_CHANNEL_ID, { embeds: [embed] });
+  const channelId = welcomeSettings[guild.id]?.logChannelId || LOG_CHANNEL_ID;
+  await sendToChannel(guild, channelId, { embeds: [embed] });
 }
 const WELCOME_SETTINGS_FILE = path.join(__dirname, "welcome-settings.json");
 let welcomeSettings = {};
@@ -211,7 +212,15 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/founder-rol", value: "Configura el rol exclusivo de Founder." },
               { name: "/cerrarcanal, /abrircanal", value: "Cierra canales y restaura sus permisos." },
               { name: "/permitirrol, /quitarrol", value: "Administra qué roles pueden escribir en un canal cerrado." },
-              { name: "/stats", value: "Muestra las estadísticas del servidor." }
+              { name: "/stats", value: "Muestra las estadísticas del servidor." },
+              { name: "/panel-founder", value: "Abre el panel administrativo exclusivo de Founder." },
+              { name: "/sugerir", value: "Envía una idea para la comunidad." },
+              { name: "/sugerencias-config", value: "Configura el canal de sugerencias." },
+              { name: "/reportar", value: "Envía un reporte privado al equipo." },
+              { name: "/reportes-config", value: "Configura el canal privado de reportes." },
+              { name: "/encuesta", value: "Publica una encuesta con reacciones." },
+              { name: "/evento-anuncio", value: "Publica un anuncio de evento." },
+              { name: "/roles-panel", value: "Publica un menú de roles autoasignables." }
             ).setFooter({ text: "ELYSIAN • Comunidad" })],
           ephemeral: true
         });
@@ -269,8 +278,34 @@ client.on(Events.InteractionCreate, async interaction => {
           return interaction.reply({ content: "💚 Vista previa enviada a <#" + config.channelId + ">.", ephemeral: true });
         }
       }
+      if (interaction.commandName === "despedida") {
+        const sub = interaction.options.getSubcommand();
+        const config = getWelcomeConfig(interaction.guildId);
+        if (sub === "canal") {
+          config.goodbyeChannelId = interaction.options.getChannel("canal", true).id;
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: "💙 Canal de despedidas configurado: <#" + config.goodbyeChannelId + ">.", ephemeral: true });
+        }
+        if (sub === "mensaje") {
+          config.goodbyeMessage = interaction.options.getString("texto", true);
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: "💙 Mensaje de despedida guardado. Variables: {username}, {server}, {membercount}.", ephemeral: true });
+        }
+        if (sub === "activar" || sub === "desactivar") {
+          config.goodbyeEnabled = sub === "activar";
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: config.goodbyeEnabled ? "💙 Despedidas activadas." : "Despedidas desactivadas.", ephemeral: true });
+        }
+      }
+      if (interaction.commandName === "registros") {
+        const channel = interaction.options.getChannel("canal", true);
+        const config = getWelcomeConfig(interaction.guildId);
+        config.logChannelId = channel.id;
+        welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+        return interaction.reply({ content: "📋 Canal de registros configurado: " + channel + ".", ephemeral: true });
+      }
       if (interaction.commandName === "configurar-logs") {
-        return interaction.reply({ content: "Configura LOG_CHANNEL_ID en las variables del alojamiento para activar los registros.", ephemeral: true });
+        return interaction.reply({ content: "Usa /registros canal para elegir dónde recibirá ELYSIAN los registros.", ephemeral: true });
       }
       if (interaction.commandName === "limpiar") {
         const amount = interaction.options.getInteger("cantidad", true);
