@@ -35,6 +35,11 @@ const commands = [
     .addStringOption(o => o.setName("titulo").setDescription("Nombre del evento.").setMaxLength(100).setRequired(true))
     .addStringOption(o => o.setName("fecha").setDescription("Fecha y hora, por ejemplo: sábado 7:00 p. m.").setMaxLength(100).setRequired(true))
     .addStringOption(o => o.setName("descripcion").setDescription("Detalles del evento.").setMaxLength(1500).setRequired(true)),
+  new SlashCommandBuilder().setName("rol-temporal").setDescription("Asigna un rol durante un tiempo limitado.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+    .addUserOption(o => o.setName("miembro").setDescription("Miembro que recibirá el rol.").setRequired(true))
+    .addRoleOption(o => o.setName("rol").setDescription("Rol temporal.").setRequired(true))
+    .addIntegerOption(o => o.setName("minutos").setDescription("Duración entre 1 y 10080 minutos.").setMinValue(1).setMaxValue(10080).setRequired(true)),
   new SlashCommandBuilder().setName("roles-panel").setDescription("Publica un menú para que los miembros elijan roles.")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
     .addChannelOption(o => o.setName("canal").setDescription("Canal donde irá el menú.").addChannelTypes(ChannelType.GuildText).setRequired(true))
