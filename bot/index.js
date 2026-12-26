@@ -465,7 +465,7 @@ client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
   const before = (oldMessage.content || "Contenido no disponible").slice(0, 900);
   const after = (newMessage.content || "Contenido no disponible").slice(0, 900);
   await sendLog(newMessage.guild, new EmbedBuilder().setColor(0xE8C58D).setTitle("Mensaje editado")
-    .setDescription("Canal: <#" + newMessage.channelId + ">\\nAutor: " + (newMessage.author?.tag || "No disponible"))
+    .setDescription("Canal: <#" + newMessage.channelId + ">\nAutor: " + (newMessage.author?.tag || "No disponible"))
     .addFields({ name: "Antes", value: before }, { name: "Después", value: after }).setTimestamp());
 });
 
