@@ -277,7 +277,7 @@ client.on(Events.InteractionCreate, async interaction => {
           if (!config.channelId) return interaction.reply({ content: "Primero configura un canal con /bienvenida canal.", ephemeral: true });
           const target = await interaction.guild.channels.fetch(config.channelId).catch(() => null);
           if (!target || !target.isTextBased()) return interaction.reply({ content: "No encuentro el canal configurado. Configúralo de nuevo.", ephemeral: true });
-          await target.send({ content: "Vista previa de bienvenida para " + interaction.user + ":", embeds: [welcomeEmbed(interaction.member)] });
+          await target.send({ content: "Vista previa de bienvenida para <@" + interaction.user.id + ">:", embeds: [welcomeEmbed(interaction.member)] });
           return interaction.reply({ content: "💚 Vista previa enviada a <#" + config.channelId + ">.", ephemeral: true });
         }
       }
