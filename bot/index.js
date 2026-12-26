@@ -1,4 +1,6 @@
 require("dotenv").config();
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   Client, GatewayIntentBits, Partials, Events,
   SlashCommandBuilder, REST, Routes, PermissionFlagsBits,
@@ -32,6 +34,19 @@ const commands = [
   new SlashCommandBuilder().setName("ping").setDescription("Comprueba si ELYSTAN está funcionando."),
   new SlashCommandBuilder().setName("ayuda").setDescription("Muestra los comandos disponibles."),
   new SlashCommandBuilder().setName("panel-sala").setDescription("Abre los controles de tu sala temporal."),
+  new SlashCommandBuilder().setName("bienvenida").setDescription("Configura las bienvenidas de ELYSIAN.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addSubcommand(s => s.setName("canal").setDescription("Elige el canal de bienvenida.")
+      .addChannelOption(o => o.setName("canal").setDescription("Canal de texto.").addChannelTypes(ChannelType.GuildText).setRequired(true)))
+    .addSubcommand(s => s.setName("mensaje").setDescription("Personaliza el mensaje.")
+      .addStringOption(o => o.setName("texto").setDescription("Variables: {user}, {username}, {server}, {membercount}.").setMaxLength(1800).setRequired(true)))
+    .addSubcommand(s => s.setName("color").setDescription("Cambia el color del embed.")
+      .addStringOption(o => o.setName("hex").setDescription("Ejemplo: #B9E8D2").setRequired(true)))
+    .addSubcommand(s => s.setName("imagen").setDescription("Añade o quita la imagen.")
+      .addStringOption(o => o.setName("url").setDescription("URL de imagen o escribe ninguna.").setRequired(true)))
+    .addSubcommand(s => s.setName("probar").setDescription("Envía una vista previa."))
+    .addSubcommand(s => s.setName("activar").setDescription("Activa las bienvenidas."))
+    .addSubcommand(s => s.setName("desactivar").setDescription("Desactiva las bienvenidas.")),
   new SlashCommandBuilder().setName("configurar-logs").setDescription("Muestra cómo configurar los registros.").setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName("limpiar").setDescription("Elimina mensajes recientes de este canal.")
     .addIntegerOption(o => o.setName("cantidad").setDescription("Cantidad de mensajes (1 a 50).").setMinValue(1).setMaxValue(50).setRequired(true))
@@ -46,7 +61,34 @@ async function sendToChannel(guild, channelId, payload) {
 async function sendLog(guild, embed) {
   await sendToChannel(guild, LOG_CHANNEL_ID, { embeds: [embed] });
 }
-
+const WELCOME_SETTINGS_FILE = path.join(__dirname, "welcome-settings.json");
+let welcomeSettings = {};
+try {
+  if (fs.existsSync(WELCOME_SETTINGS_FILE)) welcomeSettings = JSON.parse(fs.readFileSync(WELCOME_SETTINGS_FILE, "utf8"));
+} catch (error) { console.error("No se pudo leer la configuración de bienvenida:", error.message); }
+function saveWelcomeSettings() {
+  fs.writeFileSync(WELCOME_SETTINGS_FILE, JSON.stringify(welcomeSettings, null, 2));
+}
+function getWelcomeConfig(guildId) {
+  return welcomeSettings[guildId] || {
+    channelId: WELCOME_CHANNEL_ID || null,
+    message: "¡Hola {user}! 💚 Bienvenido/a a {server}. Ya somos {membercount} miembros. ¡Disfruta la comunidad!",
+    color: "#B9E8D2", image: "", enabled: true
+  };
+}
+function welcomeEmbed(member) {
+  const config = getWelcomeConfig(member.guild.id);
+  const message = config.message.replaceAll("{user}", "<@" + member.id + ">")
+    .replaceAll("{username}", member.user.username)
+    .replaceAll("{server}", member.guild.name)
+    .replaceAll("{membercount}", String(member.guild.memberCount));
+  const color = /^#[0-9A-Fa-f]{6}$/.test(config.color || "") ? config.color : "#B9E8D2";
+  const embed = new EmbedBuilder().setColor(color).setTitle("💚 ¡Tenemos un nuevo miembro!")
+    .setDescription(message).setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+    .setFooter({ text: "ELYSIAN • Comunidad" }).setTimestamp();
+  if (config.image) embed.setImage(config.image);
+  return embed;
+}
 const temporaryRooms = new Set();
 const roomOwners = new Map();
 
@@ -139,6 +181,49 @@ client.on(Events.InteractionCreate, async interaction => {
           return interaction.reply({ content: "👑 Solo quien tiene la corona puede abrir el panel de esta sala.", ephemeral: true });
         }
         return interaction.reply({ ...panelPayload(voiceChannel.id), ephemeral: true });
+      }
+      if (interaction.commandName === "bienvenida") {
+        const sub = interaction.options.getSubcommand();
+        const config = getWelcomeConfig(interaction.guildId);
+        if (sub === "canal") {
+          config.channelId = interaction.options.getChannel("canal", true).id;
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: "💚 Canal configurado: <#" + config.channelId + ">.", ephemeral: true });
+        }
+        if (sub === "mensaje") {
+          config.message = interaction.options.getString("texto", true);
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: "💚 Mensaje guardado. Variables: {user}, {username}, {server}, {membercount}.", ephemeral: true });
+        }
+        if (sub === "color") {
+          const color = interaction.options.getString("hex", true).trim();
+          if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: "Usa un hexadecimal válido, por ejemplo #B9E8D2.", ephemeral: true });
+          config.color = color; welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: "🎨 Color actualizado a " + color + ".", ephemeral: true });
+        }
+        if (sub === "imagen") {
+          const url = interaction.options.getString("url", true).trim();
+          if (url.toLowerCase() === "ninguna") config.image = "";
+          else {
+            let parsed;
+            try { parsed = new URL(url); } catch (error) {}
+            if (!parsed || !["http:", "https:"].includes(parsed.protocol)) return interaction.reply({ content: "Envía una URL http(s) válida o escribe ninguna.", ephemeral: true });
+            config.image = url;
+          }
+          welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: config.image ? "🖼️ Imagen guardada." : "🖼️ Imagen eliminada.", ephemeral: true });
+        }
+        if (sub === "activar" || sub === "desactivar") {
+          config.enabled = sub === "activar"; welcomeSettings[interaction.guildId] = config; saveWelcomeSettings();
+          return interaction.reply({ content: config.enabled ? "💚 Bienvenidas activadas." : "Bienvenidas desactivadas.", ephemeral: true });
+        }
+        if (sub === "probar") {
+          if (!config.channelId) return interaction.reply({ content: "Primero configura un canal con /bienvenida canal.", ephemeral: true });
+          const target = await interaction.guild.channels.fetch(config.channelId).catch(() => null);
+          if (!target || !target.isTextBased()) return interaction.reply({ content: "No encuentro el canal configurado. Configúralo de nuevo.", ephemeral: true });
+          await target.send({ content: "Vista previa de bienvenida para " + interaction.user + ":", embeds: [welcomeEmbed(interaction.member)] });
+          return interaction.reply({ content: "💚 Vista previa enviada a <#" + config.channelId + ">.", ephemeral: true });
+        }
       }
       if (interaction.commandName === "configurar-logs") {
         return interaction.reply({ content: "Configura LOG_CHANNEL_ID en las variables del alojamiento para activar los registros.", ephemeral: true });
@@ -265,14 +350,15 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 client.on(Events.GuildMemberAdd, async member => {
-  const welcome = new EmbedBuilder().setColor(0xB9E8D2)
-    .setTitle("💚 ¡Bienvenido/a a ELYSIAN!")
-    .setDescription(`¡Hola ${member}! Qué bueno tenerte aquí. Lee las reglas y disfruta de la comunidad.`)
-    .setThumbnail(member.user.displayAvatarURL())
-    .setFooter({ text: "ELYSIAN • Comunidad" }).setTimestamp();
-  await sendToChannel(member.guild, WELCOME_CHANNEL_ID, { embeds: [welcome] });
+  const config = getWelcomeConfig(member.guild.id);
+  if (config.enabled && config.channelId) {
+    await sendToChannel(member.guild, config.channelId, {
+      content: "¡Démosle la bienvenida a " + member + "!",
+      embeds: [welcomeEmbed(member)]
+    });
+  }
   await sendLog(member.guild, new EmbedBuilder().setColor(0xB9E8D2).setTitle("Miembro nuevo")
-    .setDescription(`${member.user.tag} se unió al servidor.`).setTimestamp());
+    .setDescription(member.user.tag + " se unió al servidor.").setTimestamp());
 });
 
 client.on(Events.GuildMemberRemove, async member => {
