@@ -206,7 +206,12 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/bienvenida", value: "Personaliza el embed de bienvenida." },
               { name: "/despedida", value: "Configura los mensajes de salida." },
               { name: "/registros", value: "Selecciona el canal de registros." },
-              { name: "/advertir, /expulsar, /banear, /silenciar", value: "Herramientas de moderación." }
+              { name: "/advertir, /expulsar, /banear, /silenciar, /unban", value: "Herramientas de moderación e historial de sanciones." },
+              { name: "/historial miembro", value: "Consulta las sanciones registradas de un miembro." },
+              { name: "/founder-rol", value: "Configura el rol exclusivo de Founder." },
+              { name: "/cerrarcanal, /abrircanal", value: "Cierra canales y restaura sus permisos." },
+              { name: "/permitirrol, /quitarrol", value: "Administra qué roles pueden escribir en un canal cerrado." },
+              { name: "/stats", value: "Muestra las estadísticas del servidor." }
             ).setFooter({ text: "ELYSIAN • Comunidad" })],
           ephemeral: true
         });
