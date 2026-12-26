@@ -9,12 +9,12 @@ Bot de Discord para moderación, seguridad y herramientas de comunidad de ELYSIA
 - Permisos según las funciones: ver canales, enviar mensajes, administrar canales y roles, expulsar, banear, moderar miembros, gestionar mensajes y ver el registro de auditoría.
 
 ## Instalación y arranque
-Desde la carpeta `bot`:
+Desde la raíz del repositorio:
 ```bash
 npm install
 npm start
 ```
-El archivo de entrada es `bot/index.js`. Si el alojamiento ejecuta desde la raíz del repositorio, entra primero en `bot`.
+El `package.json` raíz inicia `bot/index.js`, así que el mismo comando sirve en el alojamiento si su carpeta de trabajo es la raíz del repositorio.
 
 ## Variables de entorno
 Configura las variables en el panel de secretos del alojamiento. Nunca publiques el token.
