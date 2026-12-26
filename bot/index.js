@@ -340,7 +340,6 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
         await oldChannel.permissionOverwrites.edit(nextOwner.id, {
           ViewChannel: true, Connect: true, ManageChannels: true, MoveMembers: true
         }).catch(() => {});
-        await oldChannel.send?.("👑 La corona pasó automáticamente a la siguiente persona de la sala.").catch(() => {});
       }
     }
   }
