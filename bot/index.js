@@ -216,6 +216,7 @@ client.on(Events.InteractionCreate, async interaction => {
               { name: "/panel-founder", value: "Abre el panel administrativo exclusivo de Founder." },
               { name: "/top", value: "Muestra el ranking de experiencia del servidor." },
               { name: "/respaldo", value: "Descarga una copia de seguridad de los datos del bot." },
+              { name: "/rol-temporal", value: "Asigna un rol durante un tiempo y lo retira al expirar." },
               { name: "/sugerir", value: "Envía una idea para la comunidad." },
               { name: "/sugerencias-config", value: "Configura el canal de sugerencias." },
               { name: "/reportar", value: "Envía un reporte privado al equipo." },
