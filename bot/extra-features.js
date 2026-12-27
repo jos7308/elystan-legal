@@ -8,6 +8,7 @@ const {
 const adminFeatures = require("./admin-features");
 const communityFeatures = require("./community-features");
 const allInOneFeatures = require("./all-in-one-features");
+const musicFeatures = require("./music-features");
 
 const SETTINGS_PATH = path.join(__dirname, "extra-settings.json");
 const LEVELS_PATH = path.join(__dirname, "levels.json");
@@ -45,7 +46,7 @@ const commands = [
   new SlashCommandBuilder().setName("top").setDescription("Muestra el ranking de experiencia del servidor."),
   new SlashCommandBuilder().setName("respaldo").setDescription("Descarga una copia de seguridad de la configuración y los niveles.")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-].map(c => c.toJSON()).concat(adminFeatures.commands, communityFeatures.commands, allInOneFeatures.commands);
+].map(c => c.toJSON()).concat(adminFeatures.commands, communityFeatures.commands, allInOneFeatures.commands, musicFeatures.commands);
 
 const recentJoins = new Map();
 const xpCooldown = new Map();
@@ -55,6 +56,7 @@ async function handleInteraction(i) {
   if (await adminFeatures.handleInteraction(i)) return true;
   if (await communityFeatures.handleInteraction(i)) return true;
   if (await allInOneFeatures.handleInteraction(i)) return true;
+  if (await musicFeatures.handleInteraction(i)) return true;
   if (i.isChatInputCommand()) {
     const c = cfg(i.guildId);
     if (i.commandName === "respaldo") {
@@ -193,6 +195,7 @@ function attach(client) {
   adminFeatures.attach(client);
   communityFeatures.attach(client);
   allInOneFeatures.attach(client);
+  musicFeatures.attach(client);
   client.on("guildMemberAdd", async member => {
     const c = cfg(member.guild.id);
     if (member.user.bot && member.guild.systemChannel?.isTextBased()) {
