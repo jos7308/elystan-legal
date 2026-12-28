@@ -189,6 +189,19 @@ client.once(Events.ClientReady, async c => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    // Los comandos administrativos con permisos elevados quedan reservados al Founder.
+    if (interaction.isChatInputCommand() && interaction.commandName !== "panel-sala") {
+      const founderId = process.env.OWNER_ID;
+      const founderOnlyCommands = new Set(commands
+        .filter(command => command.default_member_permissions != null)
+        .map(command => command.name));
+      if (founderOnlyCommands.has(interaction.commandName) && interaction.user.id !== founderId) {
+        return interaction.reply({
+          content: "🔒 Este comando administrativo está reservado al Founder de ELYSIAN.",
+          ephemeral: true
+        });
+      }
+    }
     if (await extra.handleInteraction(interaction)) return;
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "ping") {
