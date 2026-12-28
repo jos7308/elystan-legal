@@ -191,7 +191,7 @@ client.on(Events.InteractionCreate, async interaction => {
   try {
     // Los comandos administrativos con permisos elevados quedan reservados al Founder.
     if (interaction.isChatInputCommand() && interaction.commandName !== "panel-sala") {
-      const founderId = process.env.OWNER_ID;
+      const founderId = process.env.OWNER_ID || "963251589349535805";
       const founderOnlyCommands = new Set(commands
         .filter(command => command.default_member_permissions != null)
         .map(command => command.name));
